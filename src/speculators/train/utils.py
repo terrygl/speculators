@@ -81,7 +81,11 @@ def resolve_mask_token_id(
 
 
 def normalize_counted_metrics(
-    metrics: dict[str, float], world_size: int = 1, *, num_batches: int = 1
+    metrics: dict[str, float],
+    world_size: int = 1,
+    *,
+    num_batches: int = 1,
+    loss_components: tuple[str, ...] = (),
 ) -> dict[str, float]:
     """Normalize metrics after ReduceOp.SUM across ranks.
 
@@ -110,6 +114,8 @@ def normalize_counted_metrics(
             if k not in normalized_keys:
                 metrics[k] /= scalar_count
 
+    if loss_components and metrics:
+        metrics["loss"] = sum(metrics[name] for name in loss_components)
     return metrics
 
 

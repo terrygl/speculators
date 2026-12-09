@@ -241,6 +241,10 @@ class SpeculatorModel(ClassRegistryMixin, PreTrainedModel):  # type: ignore[misc
     auto_package: ClassVar[str] = "speculators.models"
     registry_auto_discovery: ClassVar[bool] = True
 
+    # Objectives with distinct denominators report each weighted component.
+    # The trainer adds their means after pooling across microbatches and ranks.
+    loss_metric_components: ClassVar[tuple[str, ...]] = ()
+
     # PreTrainedModel settings
     config_class: ClassVar[type[SpeculatorModelConfig]] = SpeculatorModelConfig  # type: ignore[assignment,misc]
     base_model_prefix: ClassVar[str] = "model"  # type: ignore[misc]

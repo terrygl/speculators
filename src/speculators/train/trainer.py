@@ -803,14 +803,7 @@ class Trainer:
             profile = None
             if timer.enabled:
                 profile = timer.profile()
-                if self.is_distributed:
-                    accumulated = _all_reduce_metrics(accumulated)
-
-                metrics = {k: v.item() for k, v in accumulated.items()}
-                world_size = dist.get_world_size() if self.is_distributed else 1
-                metrics = normalize_counted_metrics(
-                    metrics, world_size, num_batches=accum
-                )
+                metrics = self._reduce_metrics(accumulated, accum)
                 lr_info = (
                     current_lrs
                     if len(current_lrs) > 1
@@ -851,6 +844,25 @@ class Trainer:
         if batch_index > 0 and batch_index % _VAL_SYNC_INTERVAL == 0:
             dist.barrier()
 
+    def _reduce_metrics(
+        self, accumulated: dict[str, torch.Tensor], num_batches: int
+    ) -> dict[str, float]:
+        if not accumulated:
+            return {}
+        if self.is_distributed:
+            accumulated = _all_reduce_metrics(accumulated)
+        model = (
+            self.model.module
+            if isinstance(self.model, DistributedDataParallel)
+            else self.model
+        )
+        return normalize_counted_metrics(
+            {key: value.item() for key, value in accumulated.items()},
+            dist.get_world_size() if self.is_distributed else 1,
+            num_batches=num_batches,
+            loss_components=getattr(type(model), "loss_metric_components", ()),
+        )
+
     @torch.no_grad()
     def val_epoch(self, epoch: int) -> dict[str, float] | None:
         if self.val_loader is None:
@@ -889,16 +901,7 @@ class Trainer:
 
             _accumulate_metrics(accumulated, metrics)
 
-        val_metrics: dict[str, float] = {}
-        if accumulated:
-            if self.is_distributed:
-                accumulated = _all_reduce_metrics(accumulated)
-            val_metrics = {k: v.item() for k, v in accumulated.items()}
-
-        world_size = dist.get_world_size() if self.is_distributed else 1
-        val_metrics = normalize_counted_metrics(
-            val_metrics, world_size, num_batches=num_batches
-        )
+        val_metrics = self._reduce_metrics(accumulated, num_batches)
         val_metrics = {f"{k}_epoch": v for k, v in val_metrics.items()}
 
         metric_logger.info(
