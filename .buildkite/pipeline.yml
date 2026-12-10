@@ -1,7 +1,7 @@
 steps:
   - label: ":gear: Speculators Tests"
     command: |
-      RUNNER=$$(buildkite-agent meta-data get "test-runner" --default "H100")
+      RUNNER=$$(buildkite-agent meta-data get "test-runner" --default "A100")
       echo "╔══════════════════════════════════════════╗"
       echo "║          BUILD SUMMARY                   ║"
       echo "╠══════════════════════════════════════════╣"
